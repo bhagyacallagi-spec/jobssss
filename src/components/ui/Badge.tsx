@@ -2,7 +2,7 @@
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: "default" | "success" | "warning" | "accent";
+  variant?: "default" | "success" | "warning" | "accent" | "subtle";
   size?: "sm" | "md";
 }
 
@@ -16,6 +16,7 @@ export default function Badge({
     success: "bg-[#4A7C59]/10 text-[#4A7C59] border-[#4A7C59]/20",
     warning: "bg-[#B8860B]/10 text-[#B8860B] border-[#B8860B]/20",
     accent: "bg-[#8B0000]/10 text-[#8B0000] border-[#8B0000]/20",
+    subtle: "bg-white text-[#6B6B6B] border-[#E5E4E0]",
   };
 
   const sizes = {

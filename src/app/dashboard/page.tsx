@@ -1,16 +1,26 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { jobs, Job } from "@/lib/jobs";
 import { JobCard, JobModal, FilterBar } from "@/components/jobs";
-import { Card } from "@/components/ui";
+import { Card, Button } from "@/components/ui";
+import { scoreJobs, ScoredJob } from "@/lib/scoring";
+import {
+  UserPreferences,
+  PREFERENCES_KEY,
+  defaultPreferences,
+} from "@/lib/preferences";
 
 const SAVED_JOBS_KEY = "savedJobs";
 
 export default function DashboardPage() {
   const [savedJobs, setSavedJobs] = useState<string[]>([]);
+  const [preferences, setPreferences] = useState<UserPreferences>(defaultPreferences);
+  const [hasPreferences, setHasPreferences] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showOnlyMatches, setShowOnlyMatches] = useState(false);
   const [filters, setFilters] = useState({
     keyword: "",
     location: "",
@@ -20,11 +30,18 @@ export default function DashboardPage() {
     sort: "Latest",
   });
 
-  // Load saved jobs from localStorage
+  // Load saved jobs and preferences from localStorage
   useEffect(() => {
-    const stored = localStorage.getItem(SAVED_JOBS_KEY);
-    if (stored) {
-      setSavedJobs(JSON.parse(stored));
+    const storedSaved = localStorage.getItem(SAVED_JOBS_KEY);
+    if (storedSaved) {
+      setSavedJobs(JSON.parse(storedSaved));
+    }
+
+    const storedPrefs = localStorage.getItem(PREFERENCES_KEY);
+    if (storedPrefs) {
+      const prefs = { ...defaultPreferences, ...JSON.parse(storedPrefs) };
+      setPreferences(prefs);
+      setHasPreferences(true);
     }
   }, []);
 
@@ -58,10 +75,20 @@ export default function DashboardPage() {
     setFilters((prev) => ({ ...prev, [key]: value }));
   };
 
+  // Toggle show only matches
+  const handleToggleMatches = () => {
+    setShowOnlyMatches((prev) => !prev);
+  };
+
+  // Calculate scored jobs
+  const scoredJobs = useMemo(() => {
+    return scoreJobs(jobs, preferences);
+  }, [preferences]);
+
   // Filter and sort jobs
   const filteredJobs = useMemo(() => {
-    let result = jobs.filter((job) => {
-      // Keyword filter
+    let result = scoredJobs.filter((job) => {
+      // Keyword filter (title or company)
       if (filters.keyword) {
         const keyword = filters.keyword.toLowerCase();
         const matchesTitle = job.title.toLowerCase().includes(keyword);
@@ -76,21 +103,58 @@ export default function DashboardPage() {
       if (filters.mode && job.mode !== filters.mode) return false;
 
       // Experience filter
-      if (filters.experience && job.experience !== filters.experience) return false;
+      if (filters.experience && job.experience !== filters.experience)
+        return false;
 
       // Source filter
       if (filters.source && job.source !== filters.source) return false;
+
+      // Show only matches filter
+      if (showOnlyMatches && job.matchScore < preferences.minMatchScore)
+        return false;
 
       return true;
     });
 
     // Sort
-    if (filters.sort === "Latest") {
-      result = result.sort((a, b) => a.postedDaysAgo - b.postedDaysAgo);
+    switch (filters.sort) {
+      case "Latest":
+        result = result.sort((a, b) => a.postedDaysAgo - b.postedDaysAgo);
+        break;
+      case "Match Score":
+        result = result.sort((a, b) => b.matchScore - a.matchScore);
+        break;
+      case "Salary: Low to High":
+        result = result.sort((a, b) => {
+          const aVal = extractSalaryValue(a.salaryRange);
+          const bVal = extractSalaryValue(b.salaryRange);
+          return aVal - bVal;
+        });
+        break;
+      case "Salary: High to Low":
+        result = result.sort((a, b) => {
+          const aVal = extractSalaryValue(a.salaryRange);
+          const bVal = extractSalaryValue(b.salaryRange);
+          return bVal - aVal;
+        });
+        break;
     }
 
     return result;
-  }, [filters]);
+  }, [scoredJobs, filters, showOnlyMatches, preferences.minMatchScore]);
+
+  // Extract numeric salary value for sorting
+  const extractSalaryValue = (salaryRange: string): number => {
+    const match = salaryRange.match(/(\d+)/);
+    return match ? parseInt(match[1]) : 0;
+  };
+
+  // Calculate average match score
+  const averageMatchScore = useMemo(() => {
+    if (filteredJobs.length === 0) return 0;
+    const total = filteredJobs.reduce((sum, job) => sum + job.matchScore, 0);
+    return Math.round(total / filteredJobs.length);
+  }, [filteredJobs]);
 
   return (
     <main className="min-h-[calc(100vh-64px)] bg-[#F7F6F3]">
@@ -108,19 +172,41 @@ export default function DashboardPage() {
 
       {/* Content */}
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-10">
+        {/* Preferences Banner */}
+        {!hasPreferences && (
+          <div className="mb-8 p-4 bg-[#8B0000]/5 border border-[#8B0000]/20 rounded">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <p className="text-[#111111]">
+                Set your preferences to activate intelligent matching.
+              </p>
+              <Link href="/settings">
+                <Button variant="primary" size="sm">
+                  Configure Preferences
+                </Button>
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
           <Card padding="md">
             <p className="text-sm text-[#6B6B6B] mb-1">Total Jobs</p>
-            <p className="font-serif text-2xl font-medium text-[#111111]">{jobs.length}</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">
+              {jobs.length}
+            </p>
           </Card>
           <Card padding="md">
             <p className="text-sm text-[#6B6B6B] mb-1">Filtered</p>
-            <p className="font-serif text-2xl font-medium text-[#111111]">{filteredJobs.length}</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">
+              {filteredJobs.length}
+            </p>
           </Card>
           <Card padding="md">
             <p className="text-sm text-[#6B6B6B] mb-1">Saved</p>
-            <p className="font-serif text-2xl font-medium text-[#111111]">{savedJobs.length}</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">
+              {savedJobs.length}
+            </p>
           </Card>
           <Card padding="md">
             <p className="text-sm text-[#6B6B6B] mb-1">New Today</p>
@@ -128,10 +214,24 @@ export default function DashboardPage() {
               {jobs.filter((j) => j.postedDaysAgo === 0).length}
             </p>
           </Card>
+          {hasPreferences && (
+            <Card padding="md">
+              <p className="text-sm text-[#6B6B6B] mb-1">Avg Match</p>
+              <p className="font-serif text-2xl font-medium text-[#111111]">
+                {averageMatchScore}%
+              </p>
+            </Card>
+          )}
         </div>
 
         {/* Filter Bar */}
-        <FilterBar filters={filters} onFilterChange={handleFilterChange} />
+        <FilterBar
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          showOnlyMatches={showOnlyMatches}
+          onToggleMatches={handleToggleMatches}
+          hasPreferences={hasPreferences}
+        />
 
         {/* Jobs Grid */}
         {filteredJobs.length > 0 ? (
@@ -144,6 +244,7 @@ export default function DashboardPage() {
                 onView={handleViewJob}
                 onSave={handleSaveJob}
                 onApply={handleApply}
+                showScore={hasPreferences}
               />
             ))}
           </div>
@@ -151,11 +252,20 @@ export default function DashboardPage() {
           <Card padding="lg">
             <div className="text-center py-16">
               <h2 className="font-serif text-2xl font-medium text-[#111111] mb-3">
-                No jobs match your search.
+                {showOnlyMatches
+                  ? "No roles match your criteria."
+                  : "No jobs match your search."}
               </h2>
-              <p className="text-[#6B6B6B]">
-                Try adjusting your filters to see more results.
+              <p className="text-[#6B6B6B] mb-6">
+                {showOnlyMatches
+                  ? "Adjust filters or lower your match threshold."
+                  : "Try adjusting your filters to see more results."}
               </p>
+              {showOnlyMatches && (
+                <Button variant="secondary" onClick={handleToggleMatches}>
+                  Show All Jobs
+                </Button>
+              )}
             </div>
           </Card>
         )}

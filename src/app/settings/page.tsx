@@ -1,8 +1,70 @@
 "use client";
 
-import { Card, Input, Button } from "@/components/ui";
+import { useState, useEffect } from "react";
+import { Card, Button, Input } from "@/components/ui";
+import {
+  UserPreferences,
+  PREFERENCES_KEY,
+  defaultPreferences,
+  locations,
+  modes,
+  experienceLevels,
+} from "@/lib/preferences";
 
 export default function SettingsPage() {
+  const [preferences, setPreferences] = useState<UserPreferences>(defaultPreferences);
+  const [saved, setSaved] = useState(false);
+
+  // Load preferences from localStorage on mount
+  useEffect(() => {
+    const stored = localStorage.getItem(PREFERENCES_KEY);
+    if (stored) {
+      setPreferences({ ...defaultPreferences, ...JSON.parse(stored) });
+    }
+  }, []);
+
+  // Handle input changes
+  const handleChange = (key: keyof UserPreferences, value: string | string[] | number) => {
+    setPreferences((prev) => ({ ...prev, [key]: value }));
+    setSaved(false);
+  };
+
+  // Handle multi-select for locations
+  const handleLocationToggle = (location: string) => {
+    setPreferences((prev) => {
+      const newLocations = prev.preferredLocations.includes(location)
+        ? prev.preferredLocations.filter((l) => l !== location)
+        : [...prev.preferredLocations, location];
+      return { ...prev, preferredLocations: newLocations };
+    });
+    setSaved(false);
+  };
+
+  // Handle multi-select for modes
+  const handleModeToggle = (mode: string) => {
+    setPreferences((prev) => {
+      const newModes = prev.preferredMode.includes(mode)
+        ? prev.preferredMode.filter((m) => m !== mode)
+        : [...prev.preferredMode, mode];
+      return { ...prev, preferredMode: newModes };
+    });
+    setSaved(false);
+  };
+
+  // Save preferences
+  const handleSave = () => {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+    setSaved(true);
+    setTimeout(() => setSaved(false), 3000);
+  };
+
+  // Reset preferences
+  const handleReset = () => {
+    setPreferences(defaultPreferences);
+    localStorage.removeItem(PREFERENCES_KEY);
+    setSaved(false);
+  };
+
   return (
     <main className="min-h-[calc(100vh-64px)] bg-[#F7F6F3]">
       <div className="w-full py-10 border-b border-[#E5E4E0] bg-white">
@@ -26,8 +88,10 @@ export default function SettingsPage() {
                 </h2>
                 <Input
                   label="Job Titles"
-                  placeholder="e.g., Product Manager, UX Designer, Software Engineer"
-                  helperText="Enter keywords separated by commas"
+                  placeholder="e.g., Developer, Engineer, Analyst"
+                  value={preferences.roleKeywords}
+                  onChange={(e) => handleChange("roleKeywords", e.target.value)}
+                  helperText="Enter keywords separated by commas. Used for matching job titles and descriptions."
                 />
               </div>
 
@@ -36,40 +100,52 @@ export default function SettingsPage() {
                 <h2 className="font-serif text-xl font-medium text-[#111111] mb-4">
                   Preferred Locations
                 </h2>
-                <Input
-                  label="Cities or Regions"
-                  placeholder="e.g., San Francisco, Remote, New York"
-                  helperText="Enter locations separated by commas"
-                />
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {locations.map((location) => (
+                    <label
+                      key={location}
+                      className={`flex items-center gap-3 p-3 border rounded cursor-pointer transition-colors duration-150 ${
+                        preferences.preferredLocations.includes(location)
+                          ? "border-[#8B0000] bg-[#8B0000]/5"
+                          : "border-[#E5E4E0] hover:border-[#8B0000]"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={preferences.preferredLocations.includes(location)}
+                        onChange={() => handleLocationToggle(location)}
+                        className="w-4 h-4 accent-[#8B0000]"
+                      />
+                      <span className="text-[#111111] text-sm">{location}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
 
-              {/* Work Mode */}
+              {/* Preferred Mode */}
               <div>
                 <h2 className="font-serif text-xl font-medium text-[#111111] mb-4">
-                  Work Mode
+                  Preferred Work Mode
                 </h2>
-                <div className="flex flex-wrap gap-4">
-                  <label className="flex items-center gap-3 p-4 border border-[#E5E4E0] rounded cursor-pointer hover:border-[#8B0000] transition-colors duration-150">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 accent-[#8B0000]"
-                    />
-                    <span className="text-[#111111]">Remote</span>
-                  </label>
-                  <label className="flex items-center gap-3 p-4 border border-[#E5E4E0] rounded cursor-pointer hover:border-[#8B0000] transition-colors duration-150">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 accent-[#8B0000]"
-                    />
-                    <span className="text-[#111111]">Hybrid</span>
-                  </label>
-                  <label className="flex items-center gap-3 p-4 border border-[#E5E4E0] rounded cursor-pointer hover:border-[#8B0000] transition-colors duration-150">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 accent-[#8B0000]"
-                    />
-                    <span className="text-[#111111]">Onsite</span>
-                  </label>
+                <div className="flex flex-wrap gap-3">
+                  {modes.map((mode) => (
+                    <label
+                      key={mode}
+                      className={`flex items-center gap-3 p-4 border rounded cursor-pointer transition-colors duration-150 ${
+                        preferences.preferredMode.includes(mode)
+                          ? "border-[#8B0000] bg-[#8B0000]/5"
+                          : "border-[#E5E4E0] hover:border-[#8B0000]"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={preferences.preferredMode.includes(mode)}
+                        onChange={() => handleModeToggle(mode)}
+                        className="w-4 h-4 accent-[#8B0000]"
+                      />
+                      <span className="text-[#111111]">{mode}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
 
@@ -78,28 +154,65 @@ export default function SettingsPage() {
                 <h2 className="font-serif text-xl font-medium text-[#111111] mb-4">
                   Experience Level
                 </h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {["Entry Level", "Mid Level", "Senior", "Lead"].map((level) => (
-                    <label
-                      key={level}
-                      className="flex items-center gap-3 p-4 border border-[#E5E4E0] rounded cursor-pointer hover:border-[#8B0000] transition-colors duration-150"
-                    >
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 accent-[#8B0000]"
-                      />
-                      <span className="text-[#111111] text-sm">{level}</span>
-                    </label>
+                <select
+                  value={preferences.experienceLevel}
+                  onChange={(e) => handleChange("experienceLevel", e.target.value)}
+                  className="w-full px-4 py-3 border border-[#E5E4E0] rounded text-[#111111] focus:outline-none focus:border-[#8B0000] transition-colors duration-150 bg-white"
+                >
+                  <option value="">Select experience level</option>
+                  {experienceLevels.map((level) => (
+                    <option key={level} value={level}>
+                      {level === "Fresher" ? "Fresher" : `${level} years`}
+                    </option>
                   ))}
+                </select>
+              </div>
+
+              {/* Skills */}
+              <div>
+                <h2 className="font-serif text-xl font-medium text-[#111111] mb-4">
+                  Your Skills
+                </h2>
+                <Input
+                  label="Technical Skills"
+                  placeholder="e.g., React, Python, Java, SQL"
+                  value={preferences.skills}
+                  onChange={(e) => handleChange("skills", e.target.value)}
+                  helperText="Enter skills separated by commas. Used for matching job requirements."
+                />
+              </div>
+
+              {/* Min Match Score */}
+              <div>
+                <h2 className="font-serif text-xl font-medium text-[#111111] mb-4">
+                  Minimum Match Score
+                </h2>
+                <div className="space-y-3">
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={preferences.minMatchScore}
+                    onChange={(e) => handleChange("minMatchScore", parseInt(e.target.value))}
+                    className="w-full accent-[#8B0000]"
+                  />
+                  <div className="flex justify-between text-sm text-[#6B6B6B]">
+                    <span>0</span>
+                    <span className="font-medium text-[#111111]">{preferences.minMatchScore}</span>
+                    <span>100</span>
+                  </div>
+                  <p className="text-sm text-[#6B6B6B]">
+                    Jobs with match scores below this threshold will be hidden when "Show only matches" is enabled.
+                  </p>
                 </div>
               </div>
 
               {/* Action Buttons */}
               <div className="flex gap-4 pt-4 border-t border-[#E5E4E0]">
-                <Button variant="primary" size="md">
-                  Save Preferences
+                <Button variant="primary" size="md" onClick={handleSave}>
+                  {saved ? "Saved!" : "Save Preferences"}
                 </Button>
-                <Button variant="secondary" size="md">
+                <Button variant="secondary" size="md" onClick={handleReset}>
                   Reset
                 </Button>
               </div>

@@ -10,17 +10,46 @@ interface FilterBarProps {
     sort: string;
   };
   onFilterChange: (key: string, value: string) => void;
+  showOnlyMatches?: boolean;
+  onToggleMatches?: () => void;
+  hasPreferences?: boolean;
 }
 
-export default function FilterBar({ filters, onFilterChange }: FilterBarProps) {
+export default function FilterBar({ 
+  filters, 
+  onFilterChange,
+  showOnlyMatches = false,
+  onToggleMatches,
+  hasPreferences = false,
+}: FilterBarProps) {
   const locations = ["All", "Bangalore", "Hyderabad", "Chennai", "Pune", "Mumbai", "Gurgaon", "Noida", "Delhi", "Kolkata", "Faridabad", "Remote"];
   const modes = ["All", "Remote", "Hybrid", "Onsite"];
   const experiences = ["All", "Fresher", "0-1", "1-3", "3-5"];
   const sources = ["All", "LinkedIn", "Naukri", "Indeed"];
-  const sorts = ["Latest", "Salary: Low to High", "Salary: High to Low"];
+  const sorts = ["Latest", "Match Score", "Salary: Low to High", "Salary: High to Low"];
 
   return (
     <div className="bg-white border border-[#E5E4E0] rounded p-6 mb-6">
+      {/* Toggle for Show Only Matches */}
+      {hasPreferences && onToggleMatches && (
+        <div className="flex items-center gap-3 mb-6 pb-6 border-b border-[#E5E4E0]">
+          <button
+            onClick={onToggleMatches}
+            className={`relative w-12 h-6 rounded-full transition-colors duration-150 ${
+              showOnlyMatches ? "bg-[#8B0000]" : "bg-[#E5E4E0]"
+            }`}
+          >
+            <span
+              className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform duration-150 ${
+                showOnlyMatches ? "translate-x-6" : "translate-x-0"
+              }`}
+            />
+          </button>
+          <span className="text-sm font-medium text-[#111111]">
+            Show only jobs above my threshold
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* Keyword Search */}
         <div>

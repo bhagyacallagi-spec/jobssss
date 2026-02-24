@@ -2,13 +2,15 @@
 
 import { Job } from "@/lib/jobs";
 import { Badge, Button } from "@/components/ui";
+import { getScoreBadgeVariant } from "@/lib/scoring";
 
 interface JobCardProps {
-  job: Job;
+  job: Job & { matchScore?: number };
   isSaved: boolean;
   onView: (job: Job) => void;
   onSave: (jobId: string) => void;
   onApply: (url: string) => void;
+  showScore?: boolean;
 }
 
 export default function JobCard({
@@ -17,6 +19,7 @@ export default function JobCard({
   onView,
   onSave,
   onApply,
+  showScore = false,
 }: JobCardProps) {
   const sourceColors = {
     LinkedIn: "accent" as const,
@@ -40,9 +43,16 @@ export default function JobCard({
           </h3>
           <p className="text-[#6B6B6B]">{job.company}</p>
         </div>
-        <Badge variant={sourceColors[job.source]} size="sm">
-          {job.source}
-        </Badge>
+        <div className="flex flex-col items-end gap-2">
+          <Badge variant={sourceColors[job.source]} size="sm">
+            {job.source}
+          </Badge>
+          {showScore && job.matchScore !== undefined && (
+            <Badge variant={getScoreBadgeVariant(job.matchScore)} size="sm">
+              {job.matchScore}% match
+            </Badge>
+          )}
+        </div>
       </div>
 
       {/* Details */}
