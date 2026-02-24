@@ -7,12 +7,14 @@ interface FilterBarProps {
     mode: string;
     experience: string;
     source: string;
+    status: string;
     sort: string;
   };
   onFilterChange: (key: string, value: string) => void;
   showOnlyMatches?: boolean;
   onToggleMatches?: () => void;
   hasPreferences?: boolean;
+  showStatusFilter?: boolean;
 }
 
 export default function FilterBar({ 
@@ -21,11 +23,13 @@ export default function FilterBar({
   showOnlyMatches = false,
   onToggleMatches,
   hasPreferences = false,
+  showStatusFilter = false,
 }: FilterBarProps) {
   const locations = ["All", "Bangalore", "Hyderabad", "Chennai", "Pune", "Mumbai", "Gurgaon", "Noida", "Delhi", "Kolkata", "Faridabad", "Remote"];
   const modes = ["All", "Remote", "Hybrid", "Onsite"];
   const experiences = ["All", "Fresher", "0-1", "1-3", "3-5"];
   const sources = ["All", "LinkedIn", "Naukri", "Indeed"];
+  const statuses = ["All", "Not Applied", "Applied", "Rejected", "Selected"];
   const sorts = ["Latest", "Match Score", "Salary: Low to High", "Salary: High to Low"];
 
   return (
@@ -136,6 +140,26 @@ export default function FilterBar({
             ))}
           </select>
         </div>
+
+        {/* Status Filter */}
+        {showStatusFilter && (
+          <div>
+            <label className="block text-sm font-medium text-[#111111] mb-2">
+              Status
+            </label>
+            <select
+              value={filters.status}
+              onChange={(e) => onFilterChange("status", e.target.value)}
+              className="w-full px-3 py-2 border border-[#E5E4E0] rounded text-sm focus:outline-none focus:border-[#8B0000] transition-colors duration-150 bg-white"
+            >
+              {statuses.map((status) => (
+                <option key={status} value={status === "All" ? "" : status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Sort */}
         <div>

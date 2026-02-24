@@ -3,22 +3,27 @@
 import { Job } from "@/lib/jobs";
 import { Badge, Button } from "@/components/ui";
 import { getScoreBadgeVariant } from "@/lib/scoring";
+import { JobStatus, statusOptions, getStatusButtonStyle } from "@/lib/status";
 
 interface JobCardProps {
   job: Job & { matchScore?: number };
   isSaved: boolean;
+  status: JobStatus;
   onView: (job: Job) => void;
   onSave: (jobId: string) => void;
   onApply: (url: string) => void;
+  onStatusChange?: (jobId: string, status: JobStatus) => void;
   showScore?: boolean;
 }
 
 export default function JobCard({
   job,
   isSaved,
+  status,
   onView,
   onSave,
   onApply,
+  onStatusChange,
   showScore = false,
 }: JobCardProps) {
   const sourceColors = {
@@ -99,6 +104,24 @@ export default function JobCard({
           </span>
         )}
       </div>
+
+      {/* Status Buttons */}
+      {onStatusChange && (
+        <div className="mb-4">
+          <p className="text-xs text-[#6B6B6B] mb-2">Status</p>
+          <div className="flex flex-wrap gap-2">
+            {statusOptions.map((statusOption) => (
+              <button
+                key={statusOption}
+                onClick={() => onStatusChange(job.id, statusOption)}
+                className={getStatusButtonStyle(statusOption, status === statusOption)}
+              >
+                {statusOption}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Actions */}
       <div className="flex gap-3">

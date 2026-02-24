@@ -4,33 +4,43 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { jobs, Job } from "@/lib/jobs";
 import { JobCard, JobModal, FilterBar } from "@/components/jobs";
-import { Card, Button } from "@/components/ui";
+import { Card, Button, Toast } from "@/components/ui";
 import { scoreJobs, ScoredJob } from "@/lib/scoring";
 import {
   UserPreferences,
   PREFERENCES_KEY,
   defaultPreferences,
 } from "@/lib/preferences";
+import {
+  JobStatus,
+  loadJobStatuses,
+  saveJobStatus,
+  getJobStatus,
+} from "@/lib/status";
 
 const SAVED_JOBS_KEY = "savedJobs";
 
 export default function DashboardPage() {
   const [savedJobs, setSavedJobs] = useState<string[]>([]);
+  const [jobStatuses, setJobStatuses] = useState<Record<string, JobStatus>>({});
   const [preferences, setPreferences] = useState<UserPreferences>(defaultPreferences);
   const [hasPreferences, setHasPreferences] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showOnlyMatches, setShowOnlyMatches] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [showToast, setShowToast] = useState(false);
   const [filters, setFilters] = useState({
     keyword: "",
     location: "",
     mode: "",
     experience: "",
     source: "",
+    status: "",
     sort: "Latest",
   });
 
-  // Load saved jobs and preferences from localStorage
+  // Load saved jobs, preferences, and statuses from localStorage
   useEffect(() => {
     const storedSaved = localStorage.getItem(SAVED_JOBS_KEY);
     if (storedSaved) {
@@ -43,6 +53,9 @@ export default function DashboardPage() {
       setPreferences(prefs);
       setHasPreferences(true);
     }
+
+    const statuses = loadJobStatuses();
+    setJobStatuses(statuses);
   }, []);
 
   // Save to localStorage
@@ -57,6 +70,16 @@ export default function DashboardPage() {
       ? savedJobs.filter((id) => id !== jobId)
       : [...savedJobs, jobId];
     saveToStorage(newSaved);
+  };
+
+  // Handle status change
+  const handleStatusChange = (jobId: string, status: JobStatus) => {
+    saveJobStatus(jobId, status);
+    setJobStatuses((prev) => ({ ...prev, [jobId]: status }));
+    
+    // Show toast
+    setToastMessage(`Status updated: ${status}`);
+    setShowToast(true);
   };
 
   // View job details
@@ -109,6 +132,12 @@ export default function DashboardPage() {
       // Source filter
       if (filters.source && job.source !== filters.source) return false;
 
+      // Status filter
+      if (filters.status) {
+        const jobStatus = getJobStatus(job.id);
+        if (jobStatus !== filters.status) return false;
+      }
+
       // Show only matches filter
       if (showOnlyMatches && job.matchScore < preferences.minMatchScore)
         return false;
@@ -156,6 +185,21 @@ export default function DashboardPage() {
     return Math.round(total / filteredJobs.length);
   }, [filteredJobs]);
 
+  // Count jobs by status
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      "Not Applied": 0,
+      "Applied": 0,
+      "Rejected": 0,
+      "Selected": 0,
+    };
+    jobs.forEach((job) => {
+      const status = getJobStatus(job.id);
+      counts[status] = (counts[status] || 0) + 1;
+    });
+    return counts;
+  }, [jobStatuses]);
+
   return (
     <main className="min-h-[calc(100vh-64px)] bg-[#F7F6F3]">
       {/* Header */}
@@ -189,7 +233,7 @@ export default function DashboardPage() {
         )}
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
           <Card padding="md">
             <p className="text-sm text-[#6B6B6B] mb-1">Total Jobs</p>
             <p className="font-serif text-2xl font-medium text-[#111111]">
@@ -209,9 +253,15 @@ export default function DashboardPage() {
             </p>
           </Card>
           <Card padding="md">
-            <p className="text-sm text-[#6B6B6B] mb-1">New Today</p>
+            <p className="text-sm text-[#6B6B6B] mb-1">Applied</p>
             <p className="font-serif text-2xl font-medium text-[#111111]">
-              {jobs.filter((j) => j.postedDaysAgo === 0).length}
+              {statusCounts["Applied"]}
+            </p>
+          </Card>
+          <Card padding="md">
+            <p className="text-sm text-[#6B6B6B] mb-1">Selected</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">
+              {statusCounts["Selected"]}
             </p>
           </Card>
           {hasPreferences && (
@@ -231,6 +281,7 @@ export default function DashboardPage() {
           showOnlyMatches={showOnlyMatches}
           onToggleMatches={handleToggleMatches}
           hasPreferences={hasPreferences}
+          showStatusFilter={true}
         />
 
         {/* Jobs Grid */}
@@ -241,9 +292,11 @@ export default function DashboardPage() {
                 key={job.id}
                 job={job}
                 isSaved={savedJobs.includes(job.id)}
+                status={getJobStatus(job.id)}
                 onView={handleViewJob}
                 onSave={handleSaveJob}
                 onApply={handleApply}
+                onStatusChange={handleStatusChange}
                 showScore={hasPreferences}
               />
             ))}
@@ -278,6 +331,13 @@ export default function DashboardPage() {
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveJob}
         isSaved={selectedJob ? savedJobs.includes(selectedJob.id) : false}
+      />
+
+      {/* Toast Notification */}
+      <Toast
+        message={toastMessage}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
       />
     </main>
   );

@@ -19,6 +19,11 @@ import {
   PREFERENCES_KEY,
   defaultPreferences,
 } from "@/lib/preferences";
+import {
+  StatusUpdate,
+  loadStatusHistory,
+  getStatusBadgeVariant,
+} from "@/lib/status";
 import { Button, Badge } from "@/components/ui";
 
 export default function DigestPage() {
@@ -27,6 +32,7 @@ export default function DigestPage() {
   const [hasPreferences, setHasPreferences] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [statusHistory, setStatusHistory] = useState<StatusUpdate[]>([]);
 
   // Load preferences and digest on mount
   useEffect(() => {
@@ -42,6 +48,10 @@ export default function DigestPage() {
         setDigest(existingDigest);
       }
     }
+
+    // Load status history
+    const history = loadStatusHistory();
+    setStatusHistory(history);
   }, []);
 
   // Generate digest
@@ -83,6 +93,22 @@ export default function DigestPage() {
     if (score >= 60) return "warning";
     if (score >= 40) return "default";
     return "subtle";
+  };
+
+  // Get job details by ID
+  const getJobById = (jobId: string) => {
+    return jobs.find((job) => job.id === jobId);
+  };
+
+  // Format timestamp
+  const formatTimestamp = (timestamp: string): string => {
+    const date = new Date(timestamp);
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   // No preferences state
@@ -260,6 +286,52 @@ export default function DigestPage() {
             </div>
           </div>
         )}
+
+        {/* Recent Status Updates Section */}
+        <div className="max-w-3xl mx-auto mt-16">
+          <h2 className="font-serif text-2xl font-medium text-[#111111] mb-6">
+            Recent Status Updates
+          </h2>
+
+          {statusHistory.length > 0 ? (
+            <div className="bg-white border border-[#E5E4E0] rounded shadow-sm">
+              <div className="p-6">
+                <div className="space-y-4">
+                  {statusHistory.slice(0, 10).map((update, index) => {
+                    const job = getJobById(update.jobId);
+                    if (!job) return null;
+
+                    return (
+                      <div
+                        key={`${update.jobId}-${update.timestamp}-${index}`}
+                        className="flex items-center justify-between py-3 border-b border-[#E5E4E0] last:border-0"
+                      >
+                        <div>
+                          <p className="font-medium text-[#111111]">{job.title}</p>
+                          <p className="text-sm text-[#6B6B6B]">{job.company}</p>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <Badge variant={getStatusBadgeVariant(update.status)} size="sm">
+                            {update.status}
+                          </Badge>
+                          <span className="text-sm text-[#6B6B6B]">
+                            {formatTimestamp(update.timestamp)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-white border border-[#E5E4E0] rounded p-8 text-center">
+              <p className="text-[#6B6B6B]">
+                No status updates yet. Update job statuses from the dashboard or saved jobs page.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );
