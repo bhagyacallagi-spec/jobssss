@@ -1,8 +1,100 @@
+"use client";
+
+import { useState, useEffect, useMemo } from "react";
+import { jobs, Job } from "@/lib/jobs";
+import { JobCard, JobModal, FilterBar } from "@/components/jobs";
 import { Card } from "@/components/ui";
 
+const SAVED_JOBS_KEY = "savedJobs";
+
 export default function DashboardPage() {
+  const [savedJobs, setSavedJobs] = useState<string[]>([]);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [filters, setFilters] = useState({
+    keyword: "",
+    location: "",
+    mode: "",
+    experience: "",
+    source: "",
+    sort: "Latest",
+  });
+
+  // Load saved jobs from localStorage
+  useEffect(() => {
+    const stored = localStorage.getItem(SAVED_JOBS_KEY);
+    if (stored) {
+      setSavedJobs(JSON.parse(stored));
+    }
+  }, []);
+
+  // Save to localStorage
+  const saveToStorage = (jobIds: string[]) => {
+    localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(jobIds));
+    setSavedJobs(jobIds);
+  };
+
+  // Toggle save job
+  const handleSaveJob = (jobId: string) => {
+    const newSaved = savedJobs.includes(jobId)
+      ? savedJobs.filter((id) => id !== jobId)
+      : [...savedJobs, jobId];
+    saveToStorage(newSaved);
+  };
+
+  // View job details
+  const handleViewJob = (job: Job) => {
+    setSelectedJob(job);
+    setIsModalOpen(true);
+  };
+
+  // Apply to job
+  const handleApply = (url: string) => {
+    window.open(url, "_blank");
+  };
+
+  // Filter change handler
+  const handleFilterChange = (key: string, value: string) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  // Filter and sort jobs
+  const filteredJobs = useMemo(() => {
+    let result = jobs.filter((job) => {
+      // Keyword filter
+      if (filters.keyword) {
+        const keyword = filters.keyword.toLowerCase();
+        const matchesTitle = job.title.toLowerCase().includes(keyword);
+        const matchesCompany = job.company.toLowerCase().includes(keyword);
+        if (!matchesTitle && !matchesCompany) return false;
+      }
+
+      // Location filter
+      if (filters.location && job.location !== filters.location) return false;
+
+      // Mode filter
+      if (filters.mode && job.mode !== filters.mode) return false;
+
+      // Experience filter
+      if (filters.experience && job.experience !== filters.experience) return false;
+
+      // Source filter
+      if (filters.source && job.source !== filters.source) return false;
+
+      return true;
+    });
+
+    // Sort
+    if (filters.sort === "Latest") {
+      result = result.sort((a, b) => a.postedDaysAgo - b.postedDaysAgo);
+    }
+
+    return result;
+  }, [filters]);
+
   return (
     <main className="min-h-[calc(100vh-64px)] bg-[#F7F6F3]">
+      {/* Header */}
       <div className="w-full py-10 border-b border-[#E5E4E0] bg-white">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
           <h1 className="font-serif text-4xl font-medium text-[#111111] tracking-tight">
@@ -13,18 +105,70 @@ export default function DashboardPage() {
           </p>
         </div>
       </div>
+
+      {/* Content */}
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-10">
-        <Card padding="lg">
-          <div className="text-center py-16">
-            <h2 className="font-serif text-2xl font-medium text-[#111111] mb-3">
-              No jobs yet.
-            </h2>
-            <p className="text-[#6B6B6B] max-w-md mx-auto">
-              In the next step, you will load a realistic dataset.
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <Card padding="md">
+            <p className="text-sm text-[#6B6B6B] mb-1">Total Jobs</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">{jobs.length}</p>
+          </Card>
+          <Card padding="md">
+            <p className="text-sm text-[#6B6B6B] mb-1">Filtered</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">{filteredJobs.length}</p>
+          </Card>
+          <Card padding="md">
+            <p className="text-sm text-[#6B6B6B] mb-1">Saved</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">{savedJobs.length}</p>
+          </Card>
+          <Card padding="md">
+            <p className="text-sm text-[#6B6B6B] mb-1">New Today</p>
+            <p className="font-serif text-2xl font-medium text-[#111111]">
+              {jobs.filter((j) => j.postedDaysAgo === 0).length}
             </p>
+          </Card>
+        </div>
+
+        {/* Filter Bar */}
+        <FilterBar filters={filters} onFilterChange={handleFilterChange} />
+
+        {/* Jobs Grid */}
+        {filteredJobs.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredJobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                isSaved={savedJobs.includes(job.id)}
+                onView={handleViewJob}
+                onSave={handleSaveJob}
+                onApply={handleApply}
+              />
+            ))}
           </div>
-        </Card>
+        ) : (
+          <Card padding="lg">
+            <div className="text-center py-16">
+              <h2 className="font-serif text-2xl font-medium text-[#111111] mb-3">
+                No jobs match your search.
+              </h2>
+              <p className="text-[#6B6B6B]">
+                Try adjusting your filters to see more results.
+              </p>
+            </div>
+          </Card>
+        )}
       </div>
+
+      {/* Job Modal */}
+      <JobModal
+        job={selectedJob}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleSaveJob}
+        isSaved={selectedJob ? savedJobs.includes(selectedJob.id) : false}
+      />
     </main>
   );
 }
