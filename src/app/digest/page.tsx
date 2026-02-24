@@ -1,21 +1,106 @@
-import { Card } from "@/components/ui";
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { jobs } from "@/lib/jobs";
+import { scoreJobs } from "@/lib/scoring";
+import {
+  DailyDigest,
+  generateDigest,
+  saveDigest,
+  loadTodaysDigest,
+  hasTodaysDigest,
+  formatDigestAsText,
+  createEmailDraft,
+  getFormattedDate,
+} from "@/lib/digest";
+import {
+  UserPreferences,
+  PREFERENCES_KEY,
+  defaultPreferences,
+} from "@/lib/preferences";
+import { Button, Badge } from "@/components/ui";
 
 export default function DigestPage() {
-  return (
-    <main className="min-h-[calc(100vh-64px)] bg-[#F7F6F3]">
-      <div className="w-full py-10 border-b border-[#E5E4E0] bg-white">
-        <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
-          <h1 className="font-serif text-4xl font-medium text-[#111111] tracking-tight">
-            Digest
-          </h1>
-          <p className="mt-3 text-lg text-[#6B6B6B] max-w-[720px]">
-            Your daily 9AM summary of new job matches.
-          </p>
+  const [digest, setDigest] = useState<DailyDigest | null>(null);
+  const [preferences, setPreferences] = useState<UserPreferences>(defaultPreferences);
+  const [hasPreferences, setHasPreferences] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Load preferences and digest on mount
+  useEffect(() => {
+    const storedPrefs = localStorage.getItem(PREFERENCES_KEY);
+    if (storedPrefs) {
+      const prefs = { ...defaultPreferences, ...JSON.parse(storedPrefs) };
+      setPreferences(prefs);
+      setHasPreferences(true);
+
+      // Try to load existing digest
+      const existingDigest = loadTodaysDigest();
+      if (existingDigest) {
+        setDigest(existingDigest);
+      }
+    }
+  }, []);
+
+  // Generate digest
+  const handleGenerateDigest = () => {
+    setIsGenerating(true);
+
+    // Simulate processing delay
+    setTimeout(() => {
+      const scoredJobs = scoreJobs(jobs, preferences);
+      const newDigest = generateDigest(scoredJobs);
+      saveDigest(newDigest);
+      setDigest(newDigest);
+      setIsGenerating(false);
+    }, 500);
+  };
+
+  // Copy to clipboard
+  const handleCopyToClipboard = async () => {
+    if (!digest) return;
+
+    try {
+      await navigator.clipboard.writeText(formatDigestAsText(digest));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch (err) {
+      console.error("Failed to copy:", err);
+    }
+  };
+
+  // Create email draft
+  const handleCreateEmail = () => {
+    if (!digest) return;
+    window.location.href = createEmailDraft(digest);
+  };
+
+  // Get badge color based on match score
+  const getScoreColor = (score: number): "success" | "warning" | "default" | "subtle" => {
+    if (score >= 80) return "success";
+    if (score >= 60) return "warning";
+    if (score >= 40) return "default";
+    return "subtle";
+  };
+
+  // No preferences state
+  if (!hasPreferences) {
+    return (
+      <main className="min-h-[calc(100vh-64px)] bg-[#F7F6F3]">
+        <div className="w-full py-10 border-b border-[#E5E4E0] bg-white">
+          <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
+            <h1 className="font-serif text-4xl font-medium text-[#111111] tracking-tight">
+              Digest
+            </h1>
+            <p className="mt-3 text-lg text-[#6B6B6B] max-w-[720px]">
+              Your daily 9AM summary of new job matches.
+            </p>
+          </div>
         </div>
-      </div>
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-10">
-        <Card padding="lg">
-          <div className="text-center py-16">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-10">
+          <div className="max-w-2xl mx-auto text-center py-16">
             <div className="w-16 h-16 mx-auto mb-6 border border-[#E5E4E0] rounded-full flex items-center justify-center">
               <svg
                 className="w-8 h-8 text-[#6B6B6B]"
@@ -32,13 +117,149 @@ export default function DigestPage() {
               </svg>
             </div>
             <h2 className="font-serif text-2xl font-medium text-[#111111] mb-3">
-              Daily digest coming soon
+              Set preferences to generate a personalized digest.
             </h2>
-            <p className="text-[#6B6B6B] max-w-md mx-auto">
-              Once configured, you will receive a curated daily summary of new job matches delivered to your inbox every morning at 9AM.
+            <p className="text-[#6B6B6B] mb-6">
+              Configure your job preferences to receive a tailored daily digest.
             </p>
+            <Link href="/settings">
+              <Button variant="primary">Configure Preferences</Button>
+            </Link>
           </div>
-        </Card>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-[calc(100vh-64px)] bg-[#F7F6F3]">
+      {/* Header */}
+      <div className="w-full py-10 border-b border-[#E5E4E0] bg-white">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
+          <h1 className="font-serif text-4xl font-medium text-[#111111] tracking-tight">
+            Digest
+          </h1>
+          <p className="mt-3 text-lg text-[#6B6B6B] max-w-[720px]">
+            Your daily 9AM summary of new job matches.
+          </p>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-10">
+        {/* Demo Mode Note */}
+        <div className="max-w-3xl mx-auto mb-8 p-4 bg-[#F7F6F3] border border-[#E5E4E0] rounded text-center">
+          <p className="text-sm text-[#6B6B6B]">
+            Demo Mode: Daily 9AM trigger simulated manually.
+          </p>
+        </div>
+
+        {/* Generate Button */}
+        {!digest && (
+          <div className="max-w-3xl mx-auto text-center mb-10">
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={handleGenerateDigest}
+              isLoading={isGenerating}
+            >
+              {isGenerating
+                ? "Generating..."
+                : "Generate Today's 9AM Digest (Simulated)"}
+            </Button>
+          </div>
+        )}
+
+        {/* Digest Content */}
+        {digest && (
+          <div className="max-w-3xl mx-auto">
+            {/* Email-style Card */}
+            <div className="bg-white border border-[#E5E4E0] rounded shadow-sm">
+              {/* Email Header */}
+              <div className="p-8 border-b border-[#E5E4E0]">
+                <h2 className="font-serif text-3xl font-medium text-[#111111] mb-2">
+                  Top 10 Jobs For You — 9AM Digest
+                </h2>
+                <p className="text-[#6B6B6B]">{getFormattedDate()}</p>
+              </div>
+
+              {/* Email Body */}
+              <div className="p-8">
+                {digest.jobs.length > 0 ? (
+                  <div className="space-y-8">
+                    {digest.jobs.map((job, index) => (
+                      <div
+                        key={job.id}
+                        className="pb-8 border-b border-[#E5E4E0] last:border-0 last:pb-0"
+                      >
+                        <div className="flex items-start justify-between mb-3">
+                          <h3 className="font-serif text-xl font-medium text-[#111111]">
+                            {index + 1}. {job.title}
+                          </h3>
+                          <Badge variant={getScoreColor(job.matchScore)} size="sm">
+                            {job.matchScore}% match
+                          </Badge>
+                        </div>
+                        <div className="space-y-1 text-sm text-[#6B6B6B] mb-4">
+                          <p>
+                            <span className="font-medium">Company:</span> {job.company}
+                          </p>
+                          <p>
+                            <span className="font-medium">Location:</span> {job.location}
+                          </p>
+                          <p>
+                            <span className="font-medium">Experience:</span> {job.experience} years
+                          </p>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => window.open(job.applyUrl, "_blank")}
+                        >
+                          Apply
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <h3 className="font-serif text-xl font-medium text-[#111111] mb-2">
+                      No matching roles today.
+                    </h3>
+                    <p className="text-[#6B6B6B]">Check again tomorrow.</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Email Footer */}
+              <div className="p-8 border-t border-[#E5E4E0] bg-[#F7F6F3]">
+                <p className="text-sm text-[#6B6B6B] text-center">
+                  This digest was generated based on your preferences.
+                </p>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap gap-4 mt-8 justify-center">
+              <Button
+                variant={copied ? "secondary" : "primary"}
+                onClick={handleCopyToClipboard}
+              >
+                {copied ? "Copied!" : "Copy Digest to Clipboard"}
+              </Button>
+              <Button variant="secondary" onClick={handleCreateEmail}>
+                Create Email Draft
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={handleGenerateDigest}
+                isLoading={isGenerating}
+              >
+                Regenerate
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );
